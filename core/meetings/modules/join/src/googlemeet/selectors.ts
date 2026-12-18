@@ -261,6 +261,11 @@ export const googleRemovalIndicators: string[] = [
   'text=Call ended',
   'text="You left the meeting"',
   'text=You left the meeting',
+  // The page Meet shows once the call is over for everyone: the host ended it, or a free
+  // account hit its 60-minute group-call limit. Exact text, so a chat message cannot match.
+  'text="This meeting has ended"',
+  'text="The meeting has ended"',
+  'button:has-text("Return to home screen")',
 
   // Connection issues
   'text="Connection lost"',
