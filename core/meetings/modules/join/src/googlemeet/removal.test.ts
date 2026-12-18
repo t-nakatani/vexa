@@ -1,10 +1,9 @@
 /**
- * Regression guard: the bot must notice Google Meet's "This meeting has ended" page.
+ * The removal monitor recognises Google Meet's ended-call page.
  *
- * When a free account hits the 60-minute group-call limit (or the host ends the call for
- * everyone), Meet replaces the call with a page reading "This meeting has ended" and a
- * "Return to home screen" button. None of googleRemovalIndicators matched that page, so the
- * removal monitor never fired and the bot stayed on it until it was stopped by hand.
+ * When a free account hits the 60-minute group-call limit, or the host ends the call for
+ * everyone, Meet replaces the call with a page reading "This meeting has ended" and a
+ * "Return to home screen" button. Either one visible means the bot must leave.
  *
  * Fabricated-page test in the style of msteams/removal.test.ts: no browser, no live meeting.
  *
