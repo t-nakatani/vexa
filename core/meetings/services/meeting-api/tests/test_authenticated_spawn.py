@@ -137,3 +137,24 @@ async def test_anonymous_spawns_do_not_serialize(monkeypatch):
     await _spawn(repo, runtime, native_id="aaa-aaaa-aaa")
     await _spawn(repo, runtime, native_id="bbb-bbbb-bbb")
     assert len(runtime.specs) == 2
+
+
+async def test_busy_identity_falls_back_to_guest_when_configured(monkeypatch):
+    """BOT_AUTH_BUSY_FALLBACK=guest: a second overlapping meeting gets an anonymous bot instead of
+    a 409, and that guest spawn does not take the identity (a third spawn also falls back)."""
+    _set_auth_env(monkeypatch, BOT_AUTH_BUSY_FALLBACK="guest")
+    repo, runtime = InMemoryMeetingRepo(), FakeRuntimeClient()
+    first = await _spawn(repo, runtime, native_id="aaa-aaaa-aaa")
+    second = await _spawn(repo, runtime, native_id="bbb-bbbb-bbb")
+    third = await _spawn(repo, runtime, native_id="ccc-cccc-ccc")
+    assert len({first["id"], second["id"], third["id"]}) == 3
+    invs = [json.loads(spec["env"]["VEXA_BOT_CONFIG"]) for spec in runtime.specs]
+    assert invs[0]["authenticated"] is True
+    for inv in invs[1:]:
+        conforms_invocation(inv)
+        assert not any(f in inv for f in AUTH_FIELDS)
+    assert "auth_userdata_path" not in (repo._meetings[second["id"]].get("data") or {})
+    # once the signed-in meeting ends, the next spawn is signed-in again
+    repo._meetings[first["id"]]["status"] = "completed"
+    await _spawn(repo, runtime, native_id="ddd-dddd-ddd")
+    assert json.loads(runtime.specs[-1]["env"]["VEXA_BOT_CONFIG"])["authenticated"] is True
