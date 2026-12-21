@@ -600,15 +600,24 @@ async def request_bot(
     #     (the issue's default); it runs just before the row insert, so the remaining window is a
     #     single request interleaving — the storage-side lock fork stays available if a multi-
     #     replica deployment ever witnesses it.
+    #     With BOT_AUTH_BUSY_FALLBACK=guest the deployment prefers a second bot over a refusal: the
+    #     spawn drops the auth block and joins as an anonymous guest (it knocks and waits for the
+    #     host to admit it), so overlapping meetings each get a bot while the stored session stays
+    #     with the meeting that holds it.
     if authenticated and auth_userdata_path:
         conflict = await repo.find_active_by_userdata(auth_userdata_path)
         if conflict is not None and (reused_row is None or conflict["id"] != reused_row["id"]):
+            fallback_guest = (os.getenv("BOT_AUTH_BUSY_FALLBACK") or "").strip().lower() == "guest"
             log_event(
                 "bot_spawn_auth_session_busy", audience="user", level="warning",
                 span="bots.create", user_id=user_id,
-                fields={"conflicting_meeting_id": conflict["id"]},
+                fields={"conflicting_meeting_id": conflict["id"], "fallback": "guest" if fallback_guest else None},
             )
-            raise AuthSessionBusy(conflict["id"], auth_userdata_path)
+            if not fallback_guest:
+                raise AuthSessionBusy(conflict["id"], auth_userdata_path)
+            authenticated = False
+            auth_userdata_path = None
+            auth_s3 = {}
 
     # The service identity exists before any meeting row or workload. It is a
     # per-run identity (not the database row id): continued runs reuse a
@@ -683,6 +692,9 @@ async def request_bot(
                 "recording_enabled": recording_enabled,
                 "transcription_provider": transcription_provider,
                 "service_authority": authority_record,
+                # The reopened run takes (or gives up) the identity like a fresh insert does; None
+                # drops a reservation left by an earlier signed-in run of this row.
+                "auth_userdata_path": auth_userdata_path if authenticated else None,
             },
         )
     else:

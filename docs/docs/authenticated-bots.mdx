@@ -70,6 +70,11 @@ write-back below. Need N concurrent authenticated bots? Provision N accounts und
 `BOT_USERDATA_S3_PATH` prefixes (today that means N deployments of the spawn knob, one identity
 each).
 
+Set `BOT_AUTH_BUSY_FALLBACK=guest` to take a second bot over a refusal: while the stored session is
+in use, an overlapping spawn drops the auth block and joins as an anonymous guest under
+`DEFAULT_BOT_NAME` (it knocks, and the host admits it). The session stays with the meeting that
+holds it, and the next spawn after that meeting ends is signed-in again.
+
 ## 3. Session lifetime — the session stays alive because it is used
 
 Google rotates session cookies continuously during use and re-challenges state that looks stale.
