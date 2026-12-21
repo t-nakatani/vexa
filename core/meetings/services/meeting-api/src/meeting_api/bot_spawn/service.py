@@ -692,6 +692,9 @@ async def request_bot(
                 "recording_enabled": recording_enabled,
                 "transcription_provider": transcription_provider,
                 "service_authority": authority_record,
+                # The reopened run takes (or gives up) the identity like a fresh insert does; None
+                # drops a reservation left by an earlier signed-in run of this row.
+                "auth_userdata_path": auth_userdata_path if authenticated else None,
             },
         )
     else:
